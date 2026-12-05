@@ -246,6 +246,7 @@ agenda.html                  Pestaña Agenda
 cotizador.html               Pestaña Cotizar
 finanzas.html                Pestaña Finanzas
 nombres.html, nombres.js     Pestaña Nombres
+placas-pedido.js             Placas de un pedido con nombres, para descargarlas desde la hoja de Pedidos
 pedidos-comun.js             Lo que comparten Pedidos, Agenda y Finanzas
 catalogo.js                  Lista de precios del taller y figuras de Nombres
 chat.js                      Lector de chats exportados de WhatsApp
@@ -324,7 +325,8 @@ Seguimiento de pedidos de clientes.
   - Un producto del catálogo con `figuras` (hoy el Gingerbread personalizado) lleva **lotes** (`items[].lotes`: `titulo` con la entrega o nota, `figura` por defecto y `nombres: [{ nombre, figura? }]`); en la hoja cada lote se edita como texto, un nombre por renglón y «Luis — Osito» para otra figura, y la cantidad es el número de nombres.
   - El importe usa los paquetes del catálogo si se cobra a precio de lista (se guarda en `items[].importe`).
   - **Importar chat:** botón junto a "Nuevo pedido"; se sube el .zip exportado de WhatsApp (se abre con fflate) o se pega el texto, y `chat.js` arma el pedido (cliente, lotes, figuras, entrega "mañana" y el pago si el cliente escribe el mismo monto del total) y lo abre sin guardar, con una lista "Revisa antes de guardar".
-  - Ya guardado, el botón "Generar 3MF en Nombres →" abre `nombres.html?pedido=<id>`.
+  - **Placas para imprimir (2026-12-04, pedido del usuario: descargar los 3MF desde el pedido):** ya guardado, la hoja muestra las placas de cada lote (con los nombres de cada una), un botón por placa y "Descargar todas (.zip)". `placas-pedido.js` arma los mismos 3MF que Nombres (Winter Wishes al 100 %, `mapaLibre`, `acomodarEnPlacas` por lote; se comprobó que salen idénticos byte por byte) y avisa debajo de la placa si un nombre queda de menos de 6 mm o no cabe. Usa el pedido guardado, no lo que se está editando. Si cambia cómo Nombres arma las placas, cambiarlo también ahí.
+  - "Ajustar en Nombres →" abre `nombres.html?pedido=<id>` (para cambiar tamaño o figura solo en el 3MF).
 - **Códigos de descuento (2026-11-29, pedido del usuario):**
   - De un solo uso, para las tarjetas "Gracias" (10 %, próxima compra) y "Aliado" (15 %, primera compra, para clientes que llegan por un aliado comercial); los dos con compra mínima de $300 y válidos hasta el 31/03/2027.
   - Viven en el mismo documento que los pedidos (`doc.codigos`: `codigo`, `folio`, `tipo` gracias/aliado/otro, `pct`, `minimo`, `vence`, `aliado`, `lote`, `entregadoA`, `nota`, `anulado`), así que aplicar un código y marcarlo como usado es un solo guardado.

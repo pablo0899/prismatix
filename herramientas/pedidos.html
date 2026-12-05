@@ -273,6 +273,19 @@
   .lote__vista li.propia { background: var(--ciruela); color: var(--marfil); }
   .enlace-3mf { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--ciruela); color: var(--marfil); font-weight: 600; text-decoration: none; }
   .enlace-3mf:hover { background: var(--ciruela-2); }
+  button.enlace-3mf { border: 0; font: inherit; cursor: pointer; }
+  .placas-pedido { display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid var(--borde); }
+  .placas-pedido > small { color: var(--suave); font-size: 0.78rem; }
+  .placas-lote { display: grid; gap: 6px; }
+  .placas-lote p { margin: 0; font-size: 0.85rem; }
+  .placa-fila { display: grid; gap: 4px; }
+  .placa-bajar { display: grid; gap: 2px; width: 100%; min-height: 48px; padding: 8px 44px 8px 12px; border: 0; border-radius: 12px; background: var(--blanco); box-shadow: 0 0 0 1px var(--borde); color: inherit; font: inherit; text-align: left; cursor: pointer; position: relative; }
+  .placa-bajar::after { content: '↓'; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--berry-texto); font-weight: 700; }
+  .placa-bajar:hover { box-shadow: 0 0 0 2px var(--ciruela); }
+  .placa-bajar:disabled { opacity: 0.6; cursor: progress; }
+  .placa-bajar b { font-size: 0.9rem; }
+  .placa-bajar small { color: var(--suave); font-size: 0.78rem; line-height: 1.4; }
+  .placa-aviso { padding: 8px 10px; border-radius: 10px; background: #FFF4D6; color: #5E4200; font-size: 0.8rem; line-height: 1.4; }
   .revision { margin: 0; padding: 10px 12px 10px 30px; border-radius: 10px; background: #FFF4D6; color: #5E4200; font-size: 0.85rem; line-height: 1.45; }
   .revision li + li { margin-top: 4px; }
   .revision__titulo { margin-left: -18px; list-style: none; font-weight: 600; }
@@ -1878,7 +1891,68 @@ function pintarItems() {
       <p class="renglon__subtotal" data-subtotal></p>
     </div>${lotesHtml(i)}`).join('');
   pintarTotales();
+  pintarPlacasPedido();
 }
+
+// ── Placas para imprimir (2026-12-04, pedido del usuario: descargar los 3MF desde el pedido) ──
+// Son las del pedido guardado, armadas como en Nombres (placas-pedido.js); si se editan los nombres, hay que guardar
+let placasMod = null;
+const modPlacas = () => (placasMod ||= import('./placas-pedido.js?v=20261204'));
+let placasDe = { llave: '', lotes: null, error: '' };
+const avisosPlacas = {};   // llave de la placa → texto que se muestra debajo
+async function pintarPlacasPedido() {
+  const caja = document.querySelector('[data-placas-pedido]');
+  if (!caja || !editando) return;
+  const llave = `${editando.id}|${editando.modificado || ''}`;
+  if (placasDe.llave !== llave) {
+    placasDe = { llave, lotes: null, error: '' };
+    caja.innerHTML = '<small>Acomodando las placas…</small>';
+    try { placasDe.lotes = await (await modPlacas()).placasDePedido(editando); }
+    catch (e) { placasDe.error = e.message || 'No se pudieron acomodar las placas.'; }
+    if (placasDe.llave !== llave) return;
+  }
+  const destino = document.querySelector('[data-placas-pedido]');
+  if (!destino) return;
+  if (placasDe.error) { destino.innerHTML = `<small>${esc(placasDe.error)}</small>`; return; }
+  const lotes = placasDe.lotes;
+  const total = lotes.reduce((s, l) => s + l.placas.length, 0);
+  destino.innerHTML = `<div class="lotes__cabeza"><span>Placas para imprimir</span><span>${total} ${total === 1 ? 'placa' : 'placas'}</span></div>
+    ${lotes.filter((l) => l.placas.length).map((l, k) => `<div class="placas-lote">
+      <p><b>${esc(l.titulo)}</b> · ${l.placas.length} ${l.placas.length === 1 ? 'placa' : 'placas'}</p>
+      ${l.placas.map((p, i) => `<div class="placa-fila">
+        <button type="button" class="placa-bajar" data-bajar-placa="${lotes.indexOf(l)}:${i}">
+          <b>Placa ${i + 1}</b><small>${p.length} ${p.length === 1 ? 'figura' : 'figuras'} · ${esc(p.map((r) => r.nombre).join(', '))}</small></button>
+        ${avisosPlacas[`${llave}|${lotes.indexOf(l)}:${i}`] ? `<small class="placa-aviso">${esc(avisosPlacas[`${llave}|${lotes.indexOf(l)}:${i}`])}</small>` : ''}
+      </div>`).join('')}
+    </div>`).join('')}
+    ${total > 1 ? '<button type="button" class="enlace-3mf" data-bajar-placa="todas">Descargar todas (.zip)</button>' : ''}
+    ${avisosPlacas[`${llave}|todas`] ? `<small class="placa-aviso">${esc(avisosPlacas[`${llave}|todas`])}</small>` : ''}
+    <small>Winter Wishes al 100 %, igual que en Nombres. Son las placas del pedido guardado: si cambias nombres o figuras, guarda primero.</small>`;
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-bajar-placa]');
+  if (!b || b.disabled || !placasDe.lotes) return;
+  const cual = b.dataset.bajarPlaca;
+  const llave = placasDe.llave;
+  const antes = b.innerHTML;
+  b.disabled = true;
+  b.innerHTML = cual === 'todas' ? 'Armando las placas…' : '<b>Armando el 3MF…</b>';
+  await new Promise((ok) => setTimeout(ok, 30));   // deja que se vea el aviso antes del trabajo pesado
+  try {
+    const m = await modPlacas();
+    const r = cual === 'todas'
+      ? await m.armarTodas(editando, placasDe.lotes)
+      : await m.armarPlaca(editando, placasDe.lotes[+cual.split(':')[0]], +cual.split(':')[1]);
+    m.bajar(r.bytes, r.nombre, cual === 'todas' ? 'application/zip' : 'model/3mf');
+    avisosPlacas[`${llave}|${cual}`] = r.avisos.length ? `Revisa: ${r.avisos.join(' · ')}. Cámbiales la figura en el lote o ajústalos en Nombres.` : '';
+  } catch (err) {
+    console.error(err);
+    avisosPlacas[`${llave}|${cual}`] = 'No se pudo armar: ' + (err.message || 'intenta de nuevo.');
+  }
+  b.disabled = false;
+  b.innerHTML = antes;
+  pintarPlacasPedido();
+});
 // Cada nombre con la figura que de verdad lleva (la suya, o la del lote si no trae una)
 function vistaLote(l) {
   return nombresDeTexto(l.texto).map((n) => `<li class="${n.figura && n.figura !== l.figura ? 'propia' : ''}"><b>${esc(n.nombre)}</b> · ${esc(nombreFigura(n.figura || l.figura))}</li>`).join('');
@@ -1909,9 +1983,10 @@ function lotesHtml(i) {
     </div>`).join('')}
     <div class="botones-fila">
       <button type="button" class="agregar-renglon" data-agregar-lote="${esc(i.id)}">+ Lote de nombres</button>
-      ${guardadoConLotes ? `<a class="enlace-3mf" href="nombres.html?pedido=${encodeURIComponent(editando.id)}">Generar 3MF en Nombres →</a>` : ''}
+      ${guardadoConLotes ? `<a class="enlace-3mf" href="nombres.html?pedido=${encodeURIComponent(editando.id)}">Ajustar en Nombres →</a>` : ''}
     </div>
     ${!guardadoConLotes && n ? '<small>Guarda el pedido para generar el 3MF en Nombres.</small>' : ''}
+    ${guardadoConLotes && (editando.items || []).find((x) => x.lotes?.length)?.id === i.id ? '<div class="placas-pedido" data-placas-pedido aria-live="polite"></div>' : ''}
   </div>`;
 }
 // Al escribir nombres: la cantidad es el número de nombres
